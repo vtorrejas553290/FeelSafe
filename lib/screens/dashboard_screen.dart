@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:firebase_database/firebase_database.dart'; // <-- Added Firebase
 
 import '../models/alarm_record.dart';
-import '../models/mock_database.dart';
 import 'history_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -13,23 +13,43 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  List<AlarmRecord> get _alarms => MockDatabase.alarms;
+  // 1. Live Firebase Data
+  List<AlarmRecord> _alarms = [];
+  final DatabaseReference _dbRef = FirebaseDatabase.instance.ref('alarms');
 
-  void _simulateAlarm(String sensorCode) {
-    final labels = {'F': 'Flame', 'G': 'Gas', 'D': 'Doorbell'};
-    final priorities = {'F': 1, 'G': 2, 'D': 3};
+  @override
+  void initState() {
+    super.initState();
+    _listenToFirebase();
+  }
 
-    setState(() {
-      MockDatabase.alarms.insert(
-        0,
-        AlarmRecord(
-          id: DateTime.now().millisecondsSinceEpoch.toString(),
-          sensor: sensorCode,
-          sensorLabel: labels[sensorCode]!,
-          timestamp: DateTime.now().millisecondsSinceEpoch,
-          priority: priorities[sensorCode]!,
-        ),
-      );
+  // 2. Listen to Database changes in real-time
+  void _listenToFirebase() {
+    _dbRef.orderByChild('timestamp').limitToLast(50).onValue.listen((event) {
+      final data = event.snapshot.value;
+      final list = <AlarmRecord>[];
+
+      if (data is Map) {
+        data.forEach((key, value) {
+          final map = value as Map<dynamic, dynamic>;
+          list.add(
+            AlarmRecord(
+              id: key.toString(),
+              sensor: map['sensor'] ?? 'N',
+              sensorLabel: map['sensorLabel'] ?? 'Unknown',
+              timestamp: map['timestamp'] ?? 0,
+              priority: map['priority'] ?? 99,
+            ),
+          );
+        });
+      }
+
+      // Sort newest first
+      list.sort((a, b) => b.timestamp.compareTo(a.timestamp));
+
+      setState(() {
+        _alarms = list;
+      });
     });
   }
 
@@ -88,46 +108,32 @@ class _DashboardScreenState extends State<DashboardScreen> {
         children: [
           _statusCard(),
           const SizedBox(height: 16),
-          if (latest != null) _latestAlarmCard(latest),
+          if (latest != null) _latestAlarmCard(latest) else _emptyStateCard(),
           const SizedBox(height: 16),
           _statsRow(),
           const SizedBox(height: 24),
           _recentList(),
-          const SizedBox(height: 32),
-
-          // TEMPORARY TEST BUTTONS
-          const Text(
-            "Test UI (Simulate ESP32 Alerts):",
-            style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-                onPressed: () => _simulateAlarm('F'),
-                child: const Text(
-                  "Flame",
-                  style: TextStyle(color: Colors.white),
-                ),
-              ),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: Colors.orange),
-                onPressed: () => _simulateAlarm('G'),
-                child: const Text("Gas", style: TextStyle(color: Colors.white)),
-              ),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: Colors.blue),
-                onPressed: () => _simulateAlarm('D'),
-                child: const Text(
-                  "Door",
-                  style: TextStyle(color: Colors.white),
-                ),
-              ),
-            ],
-          ),
         ],
+      ),
+    );
+  }
+
+  Widget _emptyStateCard() {
+    return Card(
+      elevation: 0,
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: Colors.grey.shade300),
+      ),
+      child: const Padding(
+        padding: EdgeInsets.all(32.0),
+        child: Center(
+          child: Text(
+            'No alarms yet. All clear!',
+            style: TextStyle(color: Colors.grey, fontStyle: FontStyle.italic),
+          ),
+        ),
       ),
     );
   }
@@ -256,12 +262,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  // --- UPDATED STATS ROW WITH TOTAL HEADER (No Number) ---
   Widget _statsRow() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Total Header
         const Padding(
           padding: EdgeInsets.only(left: 4.0, bottom: 8.0),
           child: Text(
@@ -273,8 +277,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ),
         ),
-
-        // 3 Clickable Cards
         Row(
           children: [
             _statTile(
@@ -385,36 +387,44 @@ class _DashboardScreenState extends State<DashboardScreen> {
             borderRadius: BorderRadius.circular(16),
             side: BorderSide(color: Colors.grey.shade300),
           ),
-          child: ListView.separated(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: _alarms.length > 5 ? 5 : _alarms.length,
-            separatorBuilder: (_, __) => const Divider(height: 1),
-            itemBuilder: (context, index) {
-              final a = _alarms[index];
-              final df = DateFormat('MMM d • hh:mm a');
-              return ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: a.color.withOpacity(0.15),
-                  child: Icon(a.icon, color: a.color, size: 20),
+          child: _alarms.isEmpty
+              ? const Padding(
+                  padding: EdgeInsets.all(16.0),
+                  child: Text(
+                    "Waiting for data...",
+                    style: TextStyle(color: Colors.grey),
+                  ),
+                )
+              : ListView.separated(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: _alarms.length > 5 ? 5 : _alarms.length,
+                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  itemBuilder: (context, index) {
+                    final a = _alarms[index];
+                    final df = DateFormat('MMM d • hh:mm a');
+                    return ListTile(
+                      leading: CircleAvatar(
+                        backgroundColor: a.color.withOpacity(0.15),
+                        child: Icon(a.icon, color: a.color, size: 20),
+                      ),
+                      title: Text(
+                        a.sensorLabel,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: Text(
+                        df.format(a.dateTime),
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      trailing: const Icon(
+                        Icons.chevron_right,
+                        size: 18,
+                        color: Colors.grey,
+                      ),
+                      onTap: () => _goToHistory(a.sensorLabel),
+                    );
+                  },
                 ),
-                title: Text(
-                  a.sensorLabel,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                subtitle: Text(
-                  df.format(a.dateTime),
-                  style: const TextStyle(fontSize: 12),
-                ),
-                trailing: const Icon(
-                  Icons.chevron_right,
-                  size: 18,
-                  color: Colors.grey,
-                ),
-                onTap: () => _goToHistory(a.sensorLabel),
-              );
-            },
-          ),
         ),
       ],
     );

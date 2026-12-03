@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:firebase_database/firebase_database.dart';
 
 import '../models/alarm_record.dart';
-import '../models/mock_database.dart';
 
 class HistoryScreen extends StatefulWidget {
-  // 1. ADD THIS: Accept the incoming filter from the dashboard
   final String initialFilter;
 
   const HistoryScreen({super.key, this.initialFilter = 'All'});
@@ -16,16 +15,47 @@ class HistoryScreen extends StatefulWidget {
 
 class _HistoryScreenState extends State<HistoryScreen> {
   late String _filter;
+  List<AlarmRecord> _alarms = [];
+  final DatabaseReference _dbRef = FirebaseDatabase.instance.ref('alarms');
 
   @override
   void initState() {
     super.initState();
-    _filter = widget.initialFilter; // 2. Set the starting filter
+    _filter = widget.initialFilter;
+    _listenToFirebase();
+  }
+
+  void _listenToFirebase() {
+    _dbRef.orderByChild('timestamp').onValue.listen((event) {
+      final data = event.snapshot.value;
+      final list = <AlarmRecord>[];
+
+      if (data is Map) {
+        data.forEach((key, value) {
+          final map = value as Map<dynamic, dynamic>;
+          list.add(
+            AlarmRecord(
+              id: key.toString(),
+              sensor: map['sensor'] ?? 'N',
+              sensorLabel: map['sensorLabel'] ?? 'Unknown',
+              timestamp: map['timestamp'] ?? 0,
+              priority: map['priority'] ?? 99,
+            ),
+          );
+        });
+      }
+
+      list.sort((a, b) => b.timestamp.compareTo(a.timestamp));
+
+      setState(() {
+        _alarms = list;
+      });
+    });
   }
 
   List<AlarmRecord> get _filteredAlarms {
-    if (_filter == 'All') return MockDatabase.alarms;
-    return MockDatabase.alarms.where((a) => a.sensorLabel == _filter).toList();
+    if (_filter == 'All') return _alarms;
+    return _alarms.where((a) => a.sensorLabel == _filter).toList();
   }
 
   @override
