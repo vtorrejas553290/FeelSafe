@@ -7,20 +7,23 @@ import 'screens/dashboard_screen.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  runApp(const SafeAlertApp());
+  // Updated the class name to FeelSafeApp
+  runApp(const FeelSafeApp());
 }
 
-class SafeAlertApp extends StatelessWidget {
-  const SafeAlertApp({super.key});
+// Updated class name
+class FeelSafeApp extends StatelessWidget {
+  const FeelSafeApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Safe-Alert',
+      title: 'FeelSafe', // Updated Title
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFB71C1C)),
         useMaterial3: true,
+        fontFamily: 'Roboto', // (Optional) Ensures a clean modern font
       ),
       home: const DashboardScreen(),
     );

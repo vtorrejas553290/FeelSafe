@@ -65,17 +65,28 @@ class _HistoryScreenState extends State<HistoryScreen> {
       appBar: AppBar(
         title: const Text(
           'Alarm History',
-          style: TextStyle(fontWeight: FontWeight.bold),
+          style: TextStyle(
+            fontWeight: FontWeight.w800,
+            fontSize: 22,
+            letterSpacing: -0.5,
+          ),
         ),
         backgroundColor: Colors.white,
         elevation: 0,
+        centerTitle: true, // Centers the title for a modern look
         iconTheme: const IconThemeData(color: Colors.black87),
       ),
       body: Column(
         children: [
+          // --- MODERN FILTER SECTION ---
           Container(
             color: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            padding: const EdgeInsets.only(
+              left: 16,
+              right: 16,
+              bottom: 16,
+              top: 8,
+            ),
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
@@ -83,28 +94,32 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   final isSelected = _filter == f;
                   return Padding(
                     padding: const EdgeInsets.only(right: 8.0),
-                    child: FilterChip(
+                    child: ChoiceChip(
                       label: Text(f),
                       selected: isSelected,
                       onSelected: (_) => setState(() => _filter = f),
                       backgroundColor: Colors.grey.shade100,
-                      selectedColor: const Color(0xFFB71C1C).withOpacity(0.2),
+                      selectedColor: const Color(0xFFB71C1C),
+                      showCheckmark:
+                          false, // Removes the checkmark for a cleaner look
                       labelStyle: TextStyle(
-                        color: isSelected
-                            ? const Color(0xFFB71C1C)
-                            : Colors.black87,
+                        color: isSelected ? Colors.white : Colors.black87,
                         fontWeight: isSelected
                             ? FontWeight.bold
-                            : FontWeight.normal,
+                            : FontWeight.w500,
+                        fontSize: 14,
                       ),
-                      checkmarkColor: const Color(0xFFB71C1C),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(30),
                         side: BorderSide(
                           color: isSelected
                               ? const Color(0xFFB71C1C)
-                              : Colors.grey.shade300,
+                              : Colors.transparent,
                         ),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
                       ),
                     ),
                   );
@@ -119,24 +134,32 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(
-                          Icons.history,
-                          size: 64,
-                          color: Colors.grey.shade400,
+                        Container(
+                          padding: const EdgeInsets.all(24),
+                          decoration: BoxDecoration(
+                            color: Colors.grey.shade100,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.history_rounded,
+                            size: 64,
+                            color: Colors.grey.shade400,
+                          ),
                         ),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 24),
                         Text(
                           'No $_filter alarms recorded',
                           style: TextStyle(
                             color: Colors.grey.shade600,
                             fontSize: 16,
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
                       ],
                     ),
                   )
                 : ListView.separated(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(20),
                     itemCount: _filteredAlarms.length,
                     separatorBuilder: (_, __) => const SizedBox(height: 12),
                     itemBuilder: (context, index) {
@@ -144,62 +167,74 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       final df = DateFormat('MMMM d, y • hh:mm a');
 
                       return Card(
-                        elevation: 0,
+                        elevation: 2, // Adds a very subtle shadow
+                        shadowColor: Colors.black.withOpacity(0.05),
                         color: Colors.white,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          side: BorderSide(color: Colors.grey.shade200),
+                          borderRadius: BorderRadius.circular(20),
+                          // Removed the hard border for a cleaner, borderless look
                         ),
-                        child: ListTile(
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 8,
-                          ),
-                          leading: Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: a.color.withOpacity(0.15),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(a.icon, color: a.color, size: 24),
-                          ),
-                          title: Text(
-                            a.sensorLabel,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                            ),
-                          ),
-                          subtitle: Padding(
-                            padding: const EdgeInsets.only(top: 4.0),
-                            child: Text(
-                              df.format(a.dateTime),
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: Colors.black54,
+                        child: Padding(
+                          padding: const EdgeInsets.all(16.0),
+                          child: Row(
+                            children: [
+                              // Icon
+                              Container(
+                                padding: const EdgeInsets.all(14),
+                                decoration: BoxDecoration(
+                                  color: a.color.withOpacity(0.12),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(a.icon, color: a.color, size: 28),
                               ),
-                            ),
-                          ),
-                          trailing: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: a.color.withOpacity(0.1),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(
-                                color: a.color.withOpacity(0.3),
+                              const SizedBox(width: 16),
+
+                              // Text Details
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      a.sensorLabel,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 17,
+                                        letterSpacing: -0.3,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      df.format(a.dateTime),
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        color: Colors.black54,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                            child: Text(
-                              'P${a.priority}',
-                              style: TextStyle(
-                                color: a.color,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 12,
+
+                              // Priority Badge
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: a.color.withOpacity(0.1),
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Text(
+                                  'P${a.priority}',
+                                  style: TextStyle(
+                                    color: a.color,
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 13,
+                                  ),
+                                ),
                               ),
-                            ),
+                            ],
                           ),
                         ),
                       );
